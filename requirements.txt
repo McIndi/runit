@@ -1,2 +1,0 @@
-psutil
-plotext>=6.1,<7

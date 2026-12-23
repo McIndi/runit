@@ -1,0 +1,7 @@
+# Build and install tools. Runtime dependencies come from pyproject.toml.
+# Regenerate requirements.lock with the command in README.md (Development).
+build
+pip
+setuptools
+setuptools-scm
+wheel
