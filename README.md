@@ -177,7 +177,11 @@ Regenerate the lock (with [uv](https://docs.astral.sh/uv/)), then run the tests:
 uv pip compile pyproject.toml requirements.in --universal --python-version 3.9 --generate-hashes --no-header -o requirements.lock
 ```
 
-The same versions appear in `[build-system].requires` in `pyproject.toml`. Change both together. `constraints-min.txt` holds the oldest supported versions of the runtime dependencies. The `tests-min` CI job installs them on the oldest supported Python.
+The same versions appear in `[build-system].requires` in `pyproject.toml`. Change both together. `constraints-min.txt` holds the oldest supported versions of the runtime dependencies, and `requirements-min.lock` is its hashed form. The `tests-min` CI job installs the build tools from `requirements.lock`, then `requirements-min.lock` with `--require-hashes`, on the oldest supported Python. Regenerate it with:
+
+```
+uv pip compile constraints-min.txt --python-version 3.9 --generate-hashes --no-header -o requirements-min.lock
+```
 
 To update the pins for a release, run `uv pip compile ... --upgrade`, copy the new build tool versions into `[build-system].requires`, update the action SHAs in `.github/workflows`, and run the tests.
 
