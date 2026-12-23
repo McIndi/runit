@@ -1,2 +1,2 @@
 psutil
-plotext>=5.3,<6
+plotext>=6.1,<7

@@ -41,13 +41,13 @@ class TestRunitCLI(unittest.TestCase):
 
     def test_argument_parsing(self):
         """Checks that CLI options like log level and plot are parsed."""
-        result = subprocess.run(['runit', '--log-level', 'DEBUG', '--plot', 'python', '-c', 'print(123)'], capture_output=True, text=True)
+        result = subprocess.run(['runit', '--log-level', 'DEBUG', '--plot', 'python', '-c', 'print(123)'], capture_output=True, text=True, encoding='utf-8', errors='replace')
         self.assertEqual(result.returncode, 0)
         self.assertIn('Command:', result.stdout)
 
     def test_plotting_graceful_degradation(self):
         """Verifies plotting does not crash if plotext is missing."""
-        result = subprocess.run(['runit', '--plot', 'python', '-c', 'print(123)'], capture_output=True, text=True)
+        result = subprocess.run(['runit', '--plot', 'python', '-c', 'print(123)'], capture_output=True, text=True, encoding='utf-8', errors='replace')
         self.assertEqual(result.returncode, 0)
         self.assertIn('Command:', result.stdout)
 
@@ -223,10 +223,11 @@ class TestRunitAccuracy(unittest.TestCase):
     def test_resource_chart_output(self):
         """If plotext is installed, --plot should produce chart output."""
         # This test is best-effort: checks for chart-like output
-        result = subprocess.run(['runit', '--plot', 'python', '-c', 'import time; time.sleep(1)'], capture_output=True, text=True)
+        result = subprocess.run(['runit', '--plot', 'python', '-c', 'import time; time.sleep(1)'], capture_output=True, text=True, encoding='utf-8', errors='replace')
         self.assertEqual(result.returncode, 0)
         # Look for plotext chart markers (e.g., 'CPU Usage', 'Memory Usage')
-        self.assertTrue(r'CPU % over time' in result.stdout or 'RSS (MB) over time' in result.stdout or 'plotext' in result.stdout)
+        self.assertIn('CPU % over time', result.stdout)
+        self.assertIn('RSS (MB) over time', result.stdout)
 
 
 class TestRunitRegressions(unittest.TestCase):
@@ -242,6 +243,8 @@ class TestRunitRegressions(unittest.TestCase):
             ['runit', '--log-level', 'WARNING'] + args,
             capture_output=True,
             text=text,
+            encoding='utf-8' if text else None,
+            errors='replace' if text else None,
             timeout=timeout or self.TIMEOUT_SECONDS,
         )
 
@@ -439,7 +442,34 @@ class TestRunitRegressions(unittest.TestCase):
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         self.assertNotIn('Could not plot chart', result.stderr)
         self.assertIn('CPU % over time', result.stdout)
+        self.assertIn('RSS (MB) over time', result.stdout)
 
+    def test_plot_charts_draws_both_charts_with_plotext_6(self):
+        """plot_charts draws both charts through the plotext 6 object API."""
+        import io
+        import datetime
+        import contextlib
+        import collections
+        import plotext
+        from runit import plotting
+        self.assertTrue(hasattr(plotext, 'figure'), 'plotext 6 is required')
+        Mem = collections.namedtuple('Mem', 'rss')
+        t0 = datetime.datetime(2026, 1, 1)
+        stats = {
+            'check_times': [t0 + datetime.timedelta(seconds=i) for i in range(4)],
+            'cpu_percent': [0.0, 10.0, 5.0, 1.0],
+            'memory_info': [Mem((10 + i) * 1024 * 1024) for i in range(4)],
+        }
+        buf = io.StringIO()
+        with self.assertLogs('runit.plotting', level='INFO') as logs, contextlib.redirect_stdout(buf):
+            plotting.plot_charts(stats, width=60, height=16)
+        self.assertFalse([m for m in logs.output if 'Could not plot' in m], logs.output)
+        out = buf.getvalue()
+        self.assertIn('CPU % over time', out)
+        self.assertIn('RSS (MB) over time', out)
+        # Points are joined by lines: 4 samples per chart would draw only 8
+        # markers if they were left disconnected.
+        self.assertGreater(out.count('\u2022'), 40)
 
 
 if __name__ == '__main__':
