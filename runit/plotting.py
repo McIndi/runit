@@ -10,7 +10,7 @@ def _draw(sp, title, ylabel, x, y, color=None):
     """Draw one series on a plotext 6 subplot."""
     sp.title(title)
     marker = plt.colorize('\u2022', color) if color else '\u2022'
-    sp.draw(sp.signal(x, y, marker=marker))
+    sp.draw(sp.signal(x, y, marker=marker).lines())
     if len(x) > 1:
         sp.ruler('x').ticks([x[0], x[-1]])
     sp.label(ylabel, axis='y')

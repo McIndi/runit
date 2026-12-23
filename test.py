@@ -467,6 +467,9 @@ class TestRunitRegressions(unittest.TestCase):
         out = buf.getvalue()
         self.assertIn('CPU % over time', out)
         self.assertIn('RSS (MB) over time', out)
+        # Points are joined by lines: 4 samples per chart would draw only 8
+        # markers if they were left disconnected.
+        self.assertGreater(out.count('\u2022'), 40)
 
 
 if __name__ == '__main__':
