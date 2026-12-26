@@ -185,6 +185,23 @@ uv pip compile constraints-min.txt --python-version 3.9 --generate-hashes --no-h
 
 To update the pins for a release, run `uv pip compile ... --upgrade`, copy the new build tool versions into `[build-system].requires`, update the action SHAs in `.github/workflows`, and run the tests.
 
+### Licences and SBOM
+
+runit is GPL-3.0-only. A release holds only the `runit` package; `pip` installs the two runtime dependencies, `psutil` (BSD-3-Clause) and `plotext` (MIT). `THIRD_PARTY_NOTICES.md` names both and repeats their licence texts. Neither wheel bundles shared libraries.
+
+CI (the `licences and SBOM` job) runs `tools/check_licenses.py` against a clean environment that holds only the runtime dependencies. It accepts permissive licences (MIT, BSD, ISC, Apache-2.0, Zlib, PSF and similar) and fails on anything else, including GPL, AGPL, no licence metadata, and any LGPL or MPL package that has no `REVIEWED_PACKAGES` entry for its exact version in that file. It then builds a CycloneDX 1.6 SBOM and checks that `THIRD_PARTY_NOTICES.md` has a section, with a matching licence text, for each runtime dependency. To run the same steps locally (Python 3.13 or newer, Bash):
+
+```
+bash tools/build_sbom.sh
+python -m unittest discover -s tools
+```
+
+When a GitHub release is published, the `SBOM` workflow builds the same files and attaches `runit-python.cdx.json`, `THIRD_PARTY_NOTICES.md` and `LICENSE` to it. If you add a runtime dependency, add its section to `THIRD_PARTY_NOTICES.md`. Regenerate the hashed SBOM tool lock with:
+
+```
+uv pip compile tools/requirements-sbom.in --python-version 3.13 --universal --generate-hashes --no-header -o tools/requirements-sbom.txt
+```
+
 ### Tips for Contributors
 
 - Each module should do one thing (separation of concerns).
