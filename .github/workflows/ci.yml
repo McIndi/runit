@@ -88,3 +88,31 @@ jobs:
       - name: Run tests
         run: |
           python -m unittest test -v
+
+  licences:
+    name: licences and SBOM
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+
+      - name: Test the licence tools
+        run: python -m unittest discover -s tools -v
+
+      # Installs the runtime dependencies and the hashed SBOM tools into
+      # throwaway environments, then runs the licence check, builds the SBOM
+      # and checks THIRD_PARTY_NOTICES.md against it.
+      - name: Build the SBOM and check licences
+        run: bash tools/build_sbom.sh
+
+      - name: Keep the SBOM from this run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom/dist/

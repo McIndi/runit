@@ -1,0 +1,47 @@
+name: SBOM
+
+# Builds the SBOM when a GitHub release is published and attaches it, with
+# THIRD_PARTY_NOTICES.md and LICENSE, to that release. The build fails if a
+# licence is not accepted. Run it by hand with a tag to attach the files to an
+# older release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the files to
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  sbom:
+    runs-on: ubuntu-24.04
+    # Write is needed to attach files to the release.
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+
+      - name: Build the SBOM and check licences
+        run: bash tools/build_sbom.sh
+
+      - name: List the release assets (dry run)
+        run: bash tools/upload_release_assets.sh "$TAG" --dry-run
+
+      - name: Attach to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/upload_release_assets.sh "$TAG"
